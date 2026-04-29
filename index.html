@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestão de Rotina Pro</title>
+    
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.23/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    
+    <style>
+        :root {
+            --bg-body: #0a0f1d; --bg-card: #161e31; --bg-input: #1e293b;
+            --text-main: #f8fafc; --text-muted: #94a3b8; --border: rgba(255,255,255,0.1);
+            --accent: #3b82f6; --success: #10b981; --warning: #f59e0b; --danger: #ef4444;
+            --pj-color: #3b82f6; --pf-color: #f59e0b;
+        }
+        .light-mode {
+            --bg-body: #f1f5f9; --bg-card: #ffffff; --bg-input: #ffffff;
+            --text-main: #0f172a; --text-muted: #64748b; --border: #cbd5e1;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+        body { background-color: var(--bg-body); color: var(--text-main); padding: 20px; transition: 0.3s; }
+        .container { max-width: 1400px; margin: 0 auto; }
+        
+        .header-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 25px; flex-wrap: wrap; gap: 20px; }
+        
+        .controls-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; gap: 15px; flex-wrap: wrap; background: var(--bg-card); padding: 15px; border-radius: 15px; border: 1px solid var(--border); }
+        .periodo-selector { display: flex; align-items: center; gap: 8px; font-size: 11px; flex-wrap: wrap; }
+        
+        input, select, textarea { 
+            width: 100%; padding: 12px; border-radius: 8px; 
+            border: 1px solid var(--border); 
+            background: var(--bg-input); 
+            color: var(--text-main); 
+        }
+
+        .light-mode input[type="date"], .light-mode input[type="text"] { color: #000 !important; }
+        .in-busca { width: 250px; }
+        .in-data-rel { width: 140px; }
+
+        .dashboard { display: grid; grid-template-columns: 200px 1fr; gap: 20px; margin-bottom: 30px; }
+        .chart-box { background: var(--bg-card); border-radius: 15px; padding: 15px; border: 1px solid var(--border); }
+        .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; }
+        .stat-card { background: var(--bg-card); padding: 20px; border-radius: 15px; border: 1px solid var(--border); text-align: center; cursor: pointer; transition: 0.2s; }
+        .stat-card.active { border: 2px solid var(--accent); background: rgba(59, 130, 246, 0.1); }
+        
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 20px; }
+        .card { background: var(--bg-card); border-radius: 15px; padding: 20px; border: 1px solid var(--border); border-left: 6px solid #334155; position: relative; }
+        .card.Pendente { border-left-color: var(--warning); }
+        .card.Em\ Progresso { border-left-color: var(--accent); }
+        .card.Concluída { border-left-color: var(--success); }
+        
+        .tags { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 12px; }
+        .tag { font-size: 8px; padding: 4px 8px; border-radius: 4px; font-weight: 800; text-transform: uppercase; color: white; }
+        .tag-pj { background: var(--pj-color); } .tag-pf { background: var(--pf-color); color: #000; } .tag-ret { background: #0ea5e9; }
+        
+        .card-info-box { background: rgba(0,0,0,0.1); padding: 10px; border-radius: 8px; margin: 10px 0; font-size: 11px; line-height: 1.5; border: 1px solid var(--border); }
+        .card-nota { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border); font-size: 10px; font-style: italic; color: var(--text-muted); }
+
+        .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.9); display: none; justify-content: center; align-items: center; z-index: 9999; padding: 20px; }
+        .modal-box { background: var(--bg-card); padding: 30px; border-radius: 20px; width: 100%; max-width: 850px; border: 1px solid var(--border); max-height: 95vh; overflow-y: auto; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; font-size: 11px; font-weight: bold; margin-bottom: 8px; color: var(--text-muted); }
+        
+        .btn-perfil { background: var(--bg-input); color: var(--text-muted); flex: 1; border: 2px solid transparent; font-size: 12px; font-weight: bold; padding: 10px; border-radius: 8px; cursor: pointer; }
+        .btn-perfil.active-pj { background: var(--pj-color); color: white; border-color: var(--pj-color); }
+        .btn-perfil.active-pf { background: var(--pf-color); color: #000; border-color: var(--pf-color); }
+        
+        .check-grid { display: grid; grid-template-columns: 1fr; gap: 8px; background: rgba(0,0,0,0.2); padding: 15px; border-radius: 10px; border: 1px solid var(--border); }
+        .check-item { display: grid; grid-template-columns: 24px 1fr; align-items: center; gap: 8px; font-size: 10px; cursor: pointer; padding: 6px; border-radius: 5px; }
+        
+        .btn { border: none; padding: 10px 15px; border-radius: 10px; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: 0.2s; }
+        .btn-main { background: var(--accent); color: white; }
+        .btn-sec { background: var(--bg-input); color: var(--text-main); border: 1px solid var(--border); font-size: 10px; }
+        
+        .months { display: flex; gap: 8px; overflow-x: auto; margin-bottom: 25px; padding-bottom: 10px; }
+        .m-item { padding: 8px 18px; border-radius: 20px; background: var(--bg-card); border: 1px solid var(--border); cursor: pointer; font-size: 12px; white-space: nowrap; }
+        .m-item.active { background: var(--accent); color: white; }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header class="header-top">
+        <div>
+            <h1 style="font-size: 28px;">Gestão de Rotina</h1>
+            <p style="font-size: 12px; color: var(--text-muted)">Excelência em Gestão e Conformidade</p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap: wrap;">
+            <button class="btn btn-sec" onclick="app.toggleTheme()">🌓 Tema</button>
+            <button class="btn btn-sec" onclick="app.exportar()">💾 Backup</button>
+            <button class="btn btn-sec" onclick="document.getElementById('importFile').click()">📂 Importar</button>
+            <input type="file" id="importFile" class="hidden" onchange="app.importar(this)">
+            <button class="btn btn-main" onclick="app.abrirModal()">+ NOVA ATIVIDADE</button>
+        </div>
+    </header>
+
+    <div class="controls-row">
+        <div class="periodo-selector">
+            <strong>Relatórios:</strong>
+            <input type="text" id="rel-busca" class="in-busca" placeholder="Pesquisar">
+            <label>Início:</label><input type="date" id="rel-inicio" class="in-data-rel">
+            <label>Fim:</label><input type="date" id="rel-fim" class="in-data-rel">
+            <button class="btn btn-main" style="padding: 8px 15px; font-size: 11px" onclick="app.gerarRelatoriosCompletos()">GERAR RELATÓRIOS</button>
+        </div>
+        
+        <div style="display: flex; align-items: center; gap: 10px;">
+            <button class="btn btn-sec" onclick="app.mudarAno(-1)">◀</button>
+            <strong id="anoTitulo">2026</strong>
+            <button class="btn btn-sec" onclick="app.mudarAno(1)">▶</button>
+        </div>
+    </div>
+
+    <div class="dashboard">
+        <div class="chart-box"><canvas id="grafico"></canvas></div>
+        <div class="stats-grid">
+            <div class="stat-card active" id="f-Todos" onclick="app.setFiltro('Todos')"><span>Total</span><h2 id="d-total">0</h2></div>
+            <div class="stat-card" id="f-Pendente" onclick="app.setFiltro('Pendente')"><span>Pendente</span><h2 id="d-pend" style="color:var(--warning)">0</h2></div>
+            <div class="stat-card" id="f-Progresso" onclick="app.setFiltro('Em Progresso')"><span>Em Progresso</span><h2 id="d-prog" style="color:var(--accent)">0</h2></div>
+            <div class="stat-card" id="f-Concluida" onclick="app.setFiltro('Concluída')"><span>Concluída</span><h2 id="d-done" style="color:var(--success)">0</h2></div>
+        </div>
+    </div>
+
+    <div class="months" id="mesesNav"></div>
+    <div class="grid" id="gridTarefas"></div>
+</div>
+
+<div class="modal" id="modal">
+    <div class="modal-box">
+        <h2 style="margin-bottom:20px; text-align:center">Cadastro de Atividade</h2>
+        <input type="hidden" id="edit-id">
+
+        <div class="form-group">
+            <label>Tipo de Perfil</label>
+            <div style="display:flex; gap:10px">
+                <button type="button" class="btn btn-perfil active-pj" id="btn-pj" onclick="app.setPerfil('Pessoa Jurídica')">Pessoa Jurídica</button>
+                <button type="button" class="btn btn-perfil" id="btn-pf" onclick="app.setPerfil('Pessoa Física')">Pessoa Física</button>
+            </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:15px">
+            <div class="form-group"><label>Nome / Razão Social</label><input type="text" id="in-nome"></div>
+            <div class="form-group"><label id="label-doc">CNPJ</label><input type="text" id="in-doc"></div>
+        </div>
+
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:15px">
+            <div class="form-group"><label>Nome da Rotina</label><input type="text" id="in-rotina"></div>
+            <div class="form-group"><label>Nº do Processo</label><input type="text" id="in-processo"></div>
+        </div>
+
+        <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:15px">
+            <div class="form-group"><label>Data de Pagamento</label><input type="date" id="in-data-pagamento"></div>
+            <div class="form-group"><label>Valor de Pagamento (R$)</label><input type="text" id="in-valor" oninput="app.formatarMoeda(this)"></div>
+            <div class="form-group"><label>Fonte de Recurso</label><input type="text" id="in-fonte"></div>
+        </div>
+
+        <div id="campos-pj">
+            <div class="form-group"><label>Regime Tributário</label>
+                <select id="in-regime">
+                    <option value="Simples Nacional">Simples Nacional</option>
+                    <option value="Regime Regular IVA Dual (Normal)">Regime Regular IVA Dual (Normal)</option>
+                    <option value="Imune e Isenta">Imune e Isenta</option>
+                </select>
+            </div>
+            <label>Retenção Pessoa Jurídica</label>
+            <div class="check-grid" id="listPJ">
+                <label class="check-item"><input type="checkbox" value="ISSQN no domicílio tributário do tomador de serviço"><span>ISSQN no domicílio tributário do tomador de serviço</span></label>
+                <label class="check-item"><input type="checkbox" value="ISSQN no domicílio tributário do prestador de serviço"><span>ISSQN no domicílio tributário do prestador de serviço</span></label>
+                <label class="check-item"><input type="checkbox" value="INSS (11%)"><span>INSS (11%)</span></label>
+                <label class="check-item"><input type="checkbox" value="CPRB (3,5%)"><span>CPRB (3,5%)</span></label>
+                <label class="check-item"><input type="checkbox" value="IRRF (0,24%)"><span>IRRF (0,24%)</span></label>
+                <label class="check-item"><input type="checkbox" value="IRRF (1,2%)"><span>IRRF (1,2%)</span></label>
+                <label class="check-item"><input type="checkbox" value="IRRF (2,4%)"><span>IRRF (2,4%)</span></label>
+                <label class="check-item"><input type="checkbox" value="IRRF (4,8%)"><span>IRRF (4,8%)</span></label>
+                <label class="check-item"><input type="checkbox" value="IBS"><span>IBS</span></label>
+                <label class="check-item"><input type="checkbox" value="CBS"><span>CBS</span></label>
+            </div>
+        </div>
+
+        <div id="campos-pf" class="hidden">
+            <label>Retenção Pessoa Física</label>
+            <div class="check-grid" id="listPF">
+                <label class="check-item"><input type="checkbox" value="ISSQN no domicílio tributário do tomador de serviço"><span>ISSQN no domicílio tributário do tomador de serviço</span></label>
+                <label class="check-item"><input type="checkbox" value="ISSQN no domicílio tributário do prestador de serviço"><span>ISSQN no domicílio tributário do prestador de serviço</span></label>
+                <label class="check-item"><input type="checkbox" value="INSS"><span>INSS</span></label>
+                <label class="check-item"><input type="checkbox" value="IRRF"><span>IRRF</span></label>
+                <label class="check-item"><input type="checkbox" value="IBS"><span>IBS</span></label>
+                <label class="check-item"><input type="checkbox" value="CBS"><span>CBS</span></label>
+            </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:15px; margin-top:20px">
+            <div class="form-group"><label>Tipo de Rotina</label>
+                <select id="in-tipo" onchange="app.toggleRecorrencia(this.value)">
+                    <option value="Rápida">Rápida</option>
+                    <option value="Recorrente">Recorrente</option>
+                </select>
+            </div>
+            <div class="form-group hidden" id="box-freq"><label>Frequência</label>
+                <select id="in-frequencia">
+                    <option value="Mensal">Mensal</option>
+                    <option value="Anual">Anual</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="form-group"><label>Data Referência</label><input type="date" id="in-data"></div>
+        <div class="form-group"><label>Notas</label><textarea id="in-nota" rows="2"></textarea></div>
+
+        <div style="display:flex; gap:10px; margin-top:10px">
+            <button type="button" class="btn btn-main" style="flex:2" onclick="app.salvar()">SALVAR</button>
+            <button type="button" class="btn btn-sec" style="flex:1" onclick="app.fechar()">CANCELAR</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const app = {
+        db: JSON.parse(localStorage.getItem("db_rotina_V17")) || [],
+        mes: new Date().getMonth(),
+        ano: new Date().getFullYear(),
+        perfil: 'Pessoa Jurídica',
+        filtro: 'Todos',
+        chart: null,
+
+        init() { this.render(); },
+        toggleTheme() { document.body.classList.toggle('light-mode'); },
+        mudarAno(v) { this.ano += v; this.render(); },
+        
+        formatarMoeda(input) {
+            let valor = input.value.replace(/\D/g, "");
+            valor = (valor / 100).toFixed(2) + "";
+            valor = valor.replace(".", ",");
+            valor = valor.replace(/(\d)(?=(\d{3})+(?!\d))/g, "$1.");
+            input.value = valor !== "NaN" ? "R$ " + valor : "";
+        },
+
+        limparValorParaNumero(str) {
+            if (!str) return 0;
+            let num = str.replace("R$ ", "").replace(/\./g, "").replace(",", ".");
+            return parseFloat(num) || 0;
+        },
+
+        toggleRecorrencia(val) {
+            document.getElementById('box-freq').classList.toggle('hidden', val !== 'Recorrente');
+        },
+
+        abrirModal(id = null) {
+            this.limparForm();
+            if(id) {
+                const t = this.db.find(x => x.id == id);
+                document.getElementById('edit-id').value = id;
+                document.getElementById('in-nome').value = t.nome;
+                document.getElementById('in-rotina').value = t.rotina || '';
+                document.getElementById('in-doc').value = t.doc;
+                document.getElementById('in-processo').value = t.processo || '';
+                document.getElementById('in-data-pagamento').value = t.dataPagamento || '';
+                document.getElementById('in-valor').value = t.valor || '';
+                document.getElementById('in-fonte').value = t.fonte || '';
+                document.getElementById('in-data').value = t.data;
+                document.getElementById('in-nota').value = t.nota || '';
+                document.getElementById('in-tipo').value = t.tipo || 'Rápida';
+                document.getElementById('in-frequencia').value = t.frequencia || 'Mensal';
+                this.toggleRecorrencia(t.tipo);
+                this.setPerfil(t.perfil);
+                if(t.perfil === 'Pessoa Jurídica' && t.regime) document.getElementById('in-regime').value = t.regime;
+                t.rets.forEach(r => {
+                    const ck = document.querySelector(`input[value="${r}"]`);
+                    if(ck) ck.checked = true;
+                });
+            }
+            document.getElementById('modal').style.display = 'flex';
+        },
+
+        fechar() { document.getElementById('modal').style.display = 'none'; },
+
+        limparForm() {
+            document.getElementById('edit-id').value = '';
+            document.getElementById('in-nome').value = '';
+            document.getElementById('in-rotina').value = '';
+            document.getElementById('in-doc').value = '';
+            document.getElementById('in-processo').value = '';
+            document.getElementById('in-data-pagamento').value = '';
+            document.getElementById('in-valor').value = '';
+            document.getElementById('in-fonte').value = '';
+            document.getElementById('in-nota').value = '';
+            document.getElementById('in-tipo').value = 'Rápida';
+            this.toggleRecorrencia('Rápida');
+            document.querySelectorAll('input[type="checkbox"]').forEach(c => c.checked = false);
+        },
+
+        setPerfil(p) {
+            this.perfil = p;
+            document.getElementById('btn-pj').className = p === 'Pessoa Jurídica' ? 'btn-perfil active-pj' : 'btn-perfil';
+            document.getElementById('btn-pf').className = p === 'Pessoa Física' ? 'btn-perfil active-pf' : 'btn-perfil';
+            document.getElementById('campos-pj').classList.toggle('hidden', p === 'Pessoa Física');
+            document.getElementById('campos-pf').classList.toggle('hidden', p === 'Pessoa Jurídica');
+            document.getElementById('label-doc').innerText = p === 'Pessoa Jurídica' ? 'CNPJ' : 'CPF';
+        },
+
+        setFiltro(f) {
+            this.filtro = f;
+            document.querySelectorAll('.stat-card').forEach(c => c.classList.remove('active'));
+            const mapId = {'Todos':'f-Todos', 'Pendente':'f-Pendente', 'Em Progresso':'f-Progresso', 'Concluída':'f-Concluida'};
+            document.getElementById(mapId[f]).classList.add('active');
+            this.render();
+        },
+
+        salvar() {
+            const nome = document.getElementById('in-nome').value;
+            const dataStr = document.getElementById('in-data').value;
+            if(!nome || !dataStr) return alert("Nome e Data são obrigatórios!");
+
+            const listId = this.perfil === 'Pessoa Jurídica' ? '#listPJ' : '#listPF';
+            const rets = Array.from(document.querySelectorAll(`${listId} input:checked`)).map(c => c.value);
+            
+            const dados = {
+                id: document.getElementById('edit-id').value || Date.now(),
+                nome, rotina: document.getElementById('in-rotina').value, perfil: this.perfil, 
+                doc: document.getElementById('in-doc').value,
+                processo: document.getElementById('in-processo').value,
+                dataPagamento: document.getElementById('in-data-pagamento').value,
+                valor: document.getElementById('in-valor').value,
+                fonte: document.getElementById('in-fonte').value,
+                regime: this.perfil === 'Pessoa Jurídica' ? document.getElementById('in-regime').value : 'PF',
+                rets, nota: document.getElementById('in-nota').value,
+                tipo: document.getElementById('in-tipo').value,
+                frequencia: document.getElementById('in-frequencia').value,
+                data: dataStr, status: 'Pendente'
+            };
+
+            const editId = document.getElementById('edit-id').value;
+            if(editId) {
+                const idx = this.db.findIndex(x => x.id == editId);
+                this.db[idx] = {...this.db[idx], ...dados};
+            } else {
+                this.db.push(dados);
+            }
+            this.sync(); this.fechar();
+        },
+
+        status(id, novo) {
+            const idx = this.db.findIndex(x => x.id == id);
+            const t = this.db[idx];
+
+            if (novo === 'Concluída' && t.tipo === 'Recorrente' && t.status !== 'Concluída') {
+                const d = new Date(t.data + "T00:00:00");
+                if(t.frequencia === 'Anual') d.setFullYear(d.getFullYear() + 1);
+                else d.setMonth(d.getMonth() + 1);
+                const proximaData = d.toISOString().split('T')[0];
+                
+                if (!this.db.find(x => x.nome === t.nome && x.data === proximaData && x.rotina === t.rotina)) {
+                    this.db.push({
+                        ...t, 
+                        id: Date.now() + Math.random(), 
+                        data: proximaData, 
+                        status: 'Pendente',
+                        processo: '', dataPagamento: '', valor: '', fonte: '', nota: '' 
+                    });
+                }
+            }
+            t.status = novo;
+            this.sync();
+        },
+
+        sync() { localStorage.setItem("db_rotina_V17", JSON.stringify(this.db)); this.render(); },
+
+        render() {
+            document.getElementById('anoTitulo').innerText = this.ano;
+            const mesesNav = ["JAN","FEV","MAR","ABR","MAI","JUN","JUL","AGO","SET","OUT","NOV","DEZ"];
+            document.getElementById('mesesNav').innerHTML = mesesNav.map((n, i) => `<div class="m-item ${i === this.mes ? 'active' : ''}" onclick="app.setMes(${i})">${n}</div>`).join('');
+            
+            let listaBase = this.db.filter(t => { 
+                const d = new Date(t.data + "T00:00:00"); 
+                return d.getMonth() === this.mes && d.getFullYear() === this.ano; 
+            });
+
+            document.getElementById('d-total').innerText = listaBase.length;
+            document.getElementById('d-pend').innerText = listaBase.filter(x => x.status === 'Pendente').length;
+            document.getElementById('d-prog').innerText = listaBase.filter(x => x.status === 'Em Progresso').length;
+            document.getElementById('d-done').innerText = listaBase.filter(x => x.status === 'Concluída').length;
+
+            let filtrada = (this.filtro === 'Todos') ? listaBase : listaBase.filter(t => t.status === this.filtro);
+
+            document.getElementById('gridTarefas').innerHTML = filtrada.map(t => {
+                const dataPagFmt = t.dataPagamento ? t.dataPagamento.split('-').reverse().join('/') : '-';
+                return `
+                    <div class="card ${t.status}">
+                        <div class="tags">
+                            <span class="tag ${t.perfil==='Pessoa Jurídica'?'tag-pj':'tag-pf'}">${t.perfil}</span>
+                            ${t.rets.map(r => `<span class="tag tag-ret">${r}</span>`).join('')}
+                        </div>
+                        <div style="margin-bottom:10px">
+                            <small style="color:var(--accent); font-weight:bold; text-transform:uppercase; font-size:10px">${t.rotina || 'Geral'}</small><br>
+                            <strong onclick="app.abrirModal(${t.id})" style="cursor:pointer; text-decoration:underline; font-size:17px">${t.nome}</strong>
+                            <div style="font-size:11px; color:var(--text-muted); font-weight:bold; margin-top:2px">ID: ${t.doc || 'Não informado'}</div>
+                        </div>
+
+                        <div class="card-info-box">
+                            <div>📄 <b>Processo:</b> ${t.processo || '-'}</div>
+                            <div>💰 <b>Valor:</b> ${t.valor || 'R$ 0,00'}</div>
+                            <div>📅 <b>Pagamento:</b> ${dataPagFmt}</div>
+                            <div>🏢 <b>Fonte:</b> ${t.fonte || '-'}</div>
+                        </div>
+
+                        ${t.nota ? `<div class="card-nota">📝 <b>Nota:</b> ${t.nota}</div>` : ''}
+
+                        <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:5px; margin-top:15px">
+                            <button class="btn btn-sec" onclick="app.status(${t.id},'Pendente')" style="${t.status==='Pendente'?'background:var(--warning); color:#000':''}">Pendente</button>
+                            <button class="btn btn-sec" onclick="app.status(${t.id},'Em Progresso')" style="${t.status==='Em Progresso'?'background:var(--accent); color:#fff':''}">Em Progresso</button>
+                            <button class="btn btn-sec" onclick="app.status(${t.id},'Concluída')" style="${t.status==='Concluída'?'background:var(--success); color:#fff':''}">Concluída</button>
+                        </div>
+                        <span onclick="app.del(${t.id})" style="position:absolute; top:10px; right:10px; color:var(--danger); cursor:pointer; font-size:10px">Excluir</span>
+                    </div>
+                `;
+            }).join('');
+            this.renderDash(listaBase.filter(x => x.status === 'Pendente').length, listaBase.filter(x => x.status === 'Em Progresso').length, listaBase.filter(x => x.status === 'Concluída').length);
+        },
+
+        renderDash(p, i, c) {
+            const ctx = document.getElementById('grafico').getContext('2d');
+            if(this.chart) this.chart.destroy();
+            this.chart = new Chart(ctx, { type: 'doughnut', data: { datasets: [{ data: [p, i, c], backgroundColor: ['#f59e0b', '#3b82f6', '#10b981'], borderWidth: 0 }] }, options: { cutout: '70%', plugins: { legend: { display: false } } } });
+        },
+
+        del(id) { if(confirm('Excluir atividade?')) { this.db = this.db.filter(x => x.id != id); this.sync(); } },
+        setMes(m) { this.mes = m; this.render(); },
+        exportar() { const blob = new Blob([JSON.stringify(this.db)], {type: 'application/json'}); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `backup_rotina.json`; a.click(); },
+        importar(input) { const reader = new FileReader(); reader.onload = (e) => { this.db = JSON.parse(e.target.result); this.sync(); alert("Backup Restaurado!"); }; reader.readAsText(input.files[0]); },
+        
+        gerarRelatoriosCompletos() {
+            const inicio = document.getElementById('rel-inicio').value;
+            const fim = document.getElementById('rel-fim').value;
+            const buscaOriginal = document.getElementById('rel-busca').value.trim();
+            const busca = buscaOriginal.toLowerCase();
+            if(!inicio || !fim) return alert("Selecione o período.");
+
+            let listaFiltrada = this.db.filter(t => t.data >= inicio && t.data <= fim);
+            if(busca) {
+                listaFiltrada = listaFiltrada.filter(t => {
+                    const text = `${t.nome} ${t.doc} ${t.rotina} ${t.processo} ${t.fonte} ${t.status}`.toLowerCase();
+                    return text.includes(busca);
+                });
+            }
+            if(listaFiltrada.length === 0) return alert("Nada encontrado.");
+
+            const total = listaFiltrada.reduce((acc, t) => acc + this.limparValorParaNumero(t.valor), 0);
+            const totalFmt = total.toLocaleString('pt-br', { style: 'currency', currency: 'BRL' });
+            const dataInicioFmt = inicio.split('-').reverse().join('/');
+            const dataFimFmt = fim.split('-').reverse().join('/');
+
+            // PDF
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF('l', 'mm', 'a4');
+            
+            const tituloRelatorio = busca ? `PESQUISA: ${buscaOriginal.toUpperCase()}` : "RELATÓRIO GERAL";
+            doc.setFontSize(14);
+            doc.text(tituloRelatorio, 14, 15);
+            doc.setFontSize(10);
+            doc.text(`Período: ${dataInicioFmt} até ${dataFimFmt}`, 14, 22);
+            
+            const bodyPDF = listaFiltrada.map(t => [
+                `${t.nome}\n${t.doc || ''}`, 
+                t.rotina || '-', 
+                t.processo || '-', 
+                t.dataPagamento ? t.dataPagamento.split('-').reverse().join('/') : '-', 
+                t.valor || '-', 
+                t.fonte || '-', 
+                t.regime || '-', 
+                t.rets.join(', ') || '-', 
+                t.status
+            ]);
+
+            doc.autoTable({ 
+                startY: 28, 
+                head: [['NOME / RAZÃO SOCIAL', 'NOME DA ROTINA', 'Nº DO PROCESSO', 'DATA DE PAGAMENTO', 'VALOR', 'FONTE DE RECURSO', 'REGIME', 'RETENÇÕES', 'STATUS']], 
+                body: bodyPDF, 
+                theme: 'grid', 
+                styles: { fontSize: 6 } 
+            });
+
+            doc.text(`TOTAL DOS PAGAMENTOS: ${totalFmt}`, 14, doc.lastAutoTable.finalY + 10);
+            doc.save(`Relatorio_${Date.now()}.pdf`);
+
+            // EXCEL
+            const bodyExcel = listaFiltrada.map(t => ({
+                "Nome / Razão Social": t.nome,
+                "CNPJ / CPF": t.doc || '-',
+                "Nome da Rotina": t.rotina || '-',
+                "Nº do Processo": t.processo || '-',
+                "Data de Pagamento": t.dataPagamento ? t.dataPagamento.split('-').reverse().join('/') : '-',
+                "Valor": this.limparValorParaNumero(t.valor),
+                "Fonte de Recurso": t.fonte || '-',
+                "Regime": t.regime || '-',
+                "Retenções": t.rets.join(', '),
+                "Status": t.status
+            }));
+            
+            const ws = XLSX.utils.json_to_sheet(bodyExcel);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Relatório");
+            XLSX.writeFile(wb, `Relatorio_Financeiro.xlsx`);
+        }
+    };
+    app.init();
+</script>
+</body>
+</html>
